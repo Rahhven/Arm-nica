@@ -41,6 +41,7 @@ input[type=range]{accent-color:var(--vio);flex:1;min-width:140px}
 .bends{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;padding:3px 14px;align-items:start}.bends.up{align-items:end}.bends>div{display:flex;flex-direction:column;gap:3px}
 .bd{padding:3px 0;font-size:11px;line-height:1.25;border-radius:6px 6px 12px 12px;border:1px dashed #6fc3ff;background:#14283d;color:#bfe4ff}.up .bd{border-color:var(--rosa);background:#3a1730;color:#ffd0e8;border-radius:12px 12px 6px 6px}
 .bd.home{box-shadow:0 0 0 2px var(--rosa)}.bd.play{background:var(--rosa);color:#200b18}.th h3{font-size:16px;color:var(--lila);margin:18px 0 4px}.th p,.th li{color:var(--mut)}
+.dot{padding:0;background:var(--bg)}.dot.acc{background:#5a2446}.dot.cur,.dot.acc.cur{background:var(--vio);color:#150d22}
 </style>
 </head>
 <body>
@@ -56,10 +57,8 @@ input[type=range]{accent-color:var(--vio);flex:1;min-width:140px}
 
 <section id="s0">
 <h2>Metrónomo</h2>
-<p>En rosa los pulsos 2 y 4: siéntelos como la caja de la batería.</p>
+<p>Toca los círculos para elegir qué pulsos del compás se acentúan (en rosa). En blues se suele marcar el 2 y el 4.</p>
 <div class="dots" id="dots"></div>
-<div class="ctl"><label>Tónica <select id="ton"><option value="">Sin tónica</option></select></label></div>
-<p>La tónica suena grave en cada pulso y se marcan en rosa los agujeros y bendings que la dan, para improvisar encima.</p>
 <div class="ctl"><button data-run="metro">Empezar</button></div>
 </section>
 
@@ -132,9 +131,10 @@ const BD={'-1':1,'-2':2,'-3':3,'-4':1,'-6':1,8:1,9:1,10:2};
 for(const [id,sg] of [['bup',''],['bdn','-']])for(let h=1;h<=10;h++){const col=document.createElement('div');for(let k=1;k<=(BD[sg+h]||0);k++){const tk=sg+h+"'".repeat(k),b=document.createElement('button');b.className='bd';b.dataset.tk=tk;b.innerHTML=N[parse(tk).m%12]+'<br>'+tk;b.onclick=()=>{ctx();playTk(tk,ac.currentTime,.7)};sg?col.append(b):col.prepend(b)}$('#'+id).append(col)}
 const tabs=['Metrónomo','Blues','Tablaturas','Posiciones','Teoría'];
 tabs.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>show(i);$('#nav').append(b)});
-function show(i){stop();$$('section').forEach((s,j)=>s.classList.toggle('on',i==j));$$('#nav button').forEach((b,j)=>b.classList.toggle('on',i==j));if(i!=3){$$('.home').forEach(e=>e.classList.remove('home'));if(i==0&&$('#ton'))markTonic()}}
+function show(i){stop();$$('section').forEach((s,j)=>s.classList.toggle('on',i==j));$$('#nav button').forEach((b,j)=>b.classList.toggle('on',i==j));if(i!=3){$$('.home').forEach(e=>e.classList.remove('home'));}}
 
-$('#dots').innerHTML=[1,2,3,4].map(n=>`<div class="dot ${n%2?'':'acc'}">${n}</div>`).join('');
+const ACC=new Set([1,3]);
+[0,1,2,3].forEach(n=>{const b=document.createElement('button');b.textContent=n+1;const paint=()=>{b.classList.toggle('acc',ACC.has(n));b.setAttribute('aria-pressed',ACC.has(n))};b.className='dot';paint();b.onclick=()=>{ACC.has(n)?ACC.delete(n):ACC.add(n);paint()};$('#dots').append(b)});
 const rep=(x,n=4)=>Array(n).fill(x);
 const R={G:43,C:48,D:50,Gm:43,A:45},NM={G:'Sol',C:'Do',D:'Re',Gm:'Sol m',A:'La'};
 const F12='G G G G C C G G D C G D'.split(' '),CHD={G:'-123',C:'123',D:'-4'};
@@ -194,17 +194,13 @@ const x=PB[k+(acc?'h':'l')];if(x){const o=ac.createBufferSource();o.buffer=x;o.c
 else if(k=='wood'){const f=acc?820:620;osc('sine',f,t,.09,env(t,.09,.5),f*.8);osc('triangle',f*2.4,t,.03,env(t,.03,.15));noise(t,.02,filt('bandpass',1500,2,env(t,.02,.4)))}}
 let pos=0;
 $('#bx').onchange=drawBlues;drawBlues();
-N.forEach((n,i)=>$('#ton').add(new Option(n,i)));
-function markTonic(){$$('.home').forEach(e=>e.classList.remove('home'));const k=$('#ton').value;if(k==='')return;
-for(const el of $$('#blow .h,#draw .h,.bd')){const tk=el.dataset.tk||(el.parentNode.id=='draw'?'-':'')+el.dataset.h;if(parse(tk).m%12==+k)el.classList.add('home')}}
-$('#ton').onchange=markTonic;
 const steps={
- metro(i,t,s){click(t,i%2);const k=$('#ton').value;if(k!=='')osc('triangle',440*2**((48+ +k-69)/12),t,s*.9,env(t,s*.9,i%4?.22:.38,.02));later(t,()=>mark('.dot',i%4));return 1},
+ metro(i,t){click(t,ACC.has(i%4));later(t,()=>mark('.dot',i%4));return 1},
  blues(i,t,s){const[,,bars,pat]=EX[$('#bx').value],n=Math.floor(i/4)%bars.length,c=bars[n],f=R[c]+(c=='Gm'||($('#bx').value==7&&c=='D')?[0,3,7,10]:[0,4,7,9])[i%4];
-click(t,i%2);osc('triangle',440*2**((f-69)/12),t,s*.9,env(t,s*.9,.3,.02));
+click(t,ACC.has(i%4));osc('triangle',440*2**((f-69)/12),t,s*.9,env(t,s*.9,.3,.02));
 const parts=pat(c,n)[i%4].split(' ').filter(Boolean),off=parts.length==2?[0,.66,1]:parts.map((_,j)=>j/parts.length).concat(1);
 if($('#guide').checked)parts.forEach((x,j)=>{const at=t+off[j]*s,d=(off[j+1]-off[j])*s*.85;(isChord(x)?chordNotes(x):[x]).forEach(q=>{harp(parse(q).m,at,d,isChord(x)?.05:.1);later(at,()=>light(q,d))})});later(t,()=>mark('.cell',n));return 1},
- tabs(i,t,s){const list=toks(),k=i%list.length,x=list[k],d=s*x.len;if(!k)pos=0;for(let b=Math.ceil(pos);b<pos+x.len;b++)click(t+(b-pos)*s,b%2);pos+=x.len;(isChord(x.a)?chordNotes(x.a):[x.a]).forEach(n=>playTk(n,t,d*.92));later(t,()=>mark('.tok',k));return x.len}};
+ tabs(i,t,s){const list=toks(),k=i%list.length,x=list[k],d=s*x.len;if(!k)pos=0;for(let b=Math.ceil(pos);b<pos+x.len;b++)click(t+(b-pos)*s,ACC.has(b%4));pos+=x.len;(isChord(x.a)?chordNotes(x.a):[x.a]).forEach(n=>playTk(n,t,d*.92));later(t,()=>mark('.tok',k));return x.len}};
 function stop(){if(!run)return;clearInterval(run.id);run.btn.textContent='Empezar';run.btn.classList.remove('on');run=null;live.forEach(o=>{try{o.stop()}catch(e){}});timers.forEach(clearTimeout);timers.clear();$$('.cur,.play').forEach(e=>e.classList.remove('cur','play'))}
 $$('[data-run]').forEach(btn=>btn.onclick=()=>{if(run){stop();return}ctx();const fn=steps[btn.dataset.run];let i=0,next=ac.currentTime+.1;btn.textContent='Parar';btn.classList.add('on');run={btn,id:setInterval(()=>{if(next<ac.currentTime)next=ac.currentTime+.05;while(next<ac.currentTime+.15){const s=60/$('#bpm').value;next+=s*fn(i++,next,s)}},25)}});
 $('#bpm').oninput=e=>$('#bv').textContent=e.target.value;
